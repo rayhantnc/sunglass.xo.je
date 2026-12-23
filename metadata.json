@@ -1,0 +1,6 @@
+{
+  "name": "Headless Press",
+  "description": "Connect any live WordPress backend to a fast React and Node.js editorial frontend with an interactive REST API explorer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

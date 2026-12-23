@@ -1,0 +1,145 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #1f1f24;
+  --color-ivory: #ffffff;
+  --color-forest: #b91c1c;
+  --color-forest-deep: #7f1d1d;
+  --color-gold: #f97316;
+  --color-gold-dark: #c2410c;
+  --color-sand: #f2f2f2;
+  --color-sand-deep: #e6e6e6;
+  --color-line: #e5e5e5;
+  --color-muted: #666666;
+
+  --font-title: "Aclonica", "Hind Siliguri", sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-product: "Manrope", "Inter", ui-sans-serif, sans-serif;
+  --font-bn: "Hind Siliguri", "Inter", ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-ivory);
+    color: var(--color-obsidian);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  html[lang="bn"] body {
+    font-family: var(--font-bn);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-ivory);
+    color: var(--color-obsidian);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+}
+
+/* Luxury image zoom smoothing */
+.zoom-stage img {
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Centered Aclonica red section headings with interactive hover underline */
+.section-title {
+  font-family: var(--font-title);
+  color: var(--color-forest);
+  text-align: center;
+  position: relative;
+  display: inline-block;
+  padding-bottom: 0.35rem;
+  letter-spacing: 0.01em;
+  transition:
+    color 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    text-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: default;
+}
+
+.section-title::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 68%;
+  height: 3px;
+  background: linear-gradient(90deg, var(--color-forest), var(--color-gold));
+  transform: translateX(-50%) scaleX(0);
+  transform-origin: center;
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.section-title:hover {
+  color: var(--color-gold-dark);
+  transform: translateY(-2px) scale(1.02);
+  text-shadow: 0 4px 16px rgba(185, 28, 28, 0.18);
+}
+
+.section-title:hover::after {
+  transform: translateX(-50%) scaleX(1);
+}
+
+/* Centered "More" button below sections */
+.more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.8rem 2.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--color-forest);
+  background-color: transparent;
+  border: 2px solid var(--color-forest);
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.more-btn:hover {
+  background-color: var(--color-forest);
+  border-color: var(--color-gold-dark);
+  color: var(--color-ivory);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(185, 28, 28, 0.2);
+}
+
+/* Subtle custom scrollbars for drawers & mega menus */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-ivory);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-sand-deep);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gold);
+}

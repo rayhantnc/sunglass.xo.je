@@ -1,0 +1,627 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  MEN
+  WOMEN
+  KIDS
+  UNISEX
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PRESCRIPTION_REVIEW
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+enum PaymentMethod {
+  COD
+  BKASH
+  NAGAD
+  SSLCOMMERZ
+}
+
+enum PaymentStatus {
+  PENDING
+  AWAITING_GATEWAY
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum ShipmentStatus {
+  PREPARING
+  BOOKED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  RETURNED
+}
+
+enum CourierProvider {
+  PATHAO
+  SUNDARBAN
+  MANUAL
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum PrescriptionMethod {
+  MANUAL
+  UPLOAD
+  LATER
+}
+
+enum PrescriptionStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  NEEDS_CLARIFICATION
+  REJECTED
+}
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique @db.VarChar(60)
+  description String?          @db.VarChar(255)
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement())
+  key         String           @unique @db.VarChar(100)
+  description String?          @db.VarChar(255)
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model User {
+  id                Int        @id @default(autoincrement())
+  email             String     @unique @db.VarChar(191)
+  passwordHash      String     @db.VarChar(255)
+  name              String     @db.VarChar(120)
+  phone             String?    @db.VarChar(32)
+  emailVerifiedAt   DateTime?
+  verificationToken String?    @db.VarChar(128)
+  resetToken        String?    @db.VarChar(128)
+  resetTokenExpiry  DateTime?
+  isActive          Boolean    @default(true)
+  roleId            Int
+  role              Role       @relation(fields: [roleId], references: [id])
+  customer          Customer?
+  auditLogs         AuditLog[]
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@index([roleId])
+}
+
+model Customer {
+  id             Int             @id @default(autoincrement())
+  userId         Int?            @unique
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  fullName       String          @db.VarChar(120)
+  email          String          @db.VarChar(191)
+  phone          String          @db.VarChar(32)
+  addresses      Address[]
+  prescriptions  Prescription[]
+  orders         Order[]
+  reviews        Review[]
+  wishlist       WishlistItem[]
+  returnRequests ReturnRequest[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([email])
+  @@index([phone])
+}
+
+model Address {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label      String   @default("Home") @db.VarChar(60)
+  fullName   String   @db.VarChar(120)
+  phone      String   @db.VarChar(32)
+  division   String   @db.VarChar(80)
+  district   String   @db.VarChar(80)
+  street     String   @db.Text
+  postalCode String?  @db.VarChar(20)
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
+}
+
+model Brand {
+  id              Int       @id @default(autoincrement())
+  name            String    @unique @db.VarChar(120)
+  slug            String    @unique @db.VarChar(140)
+  logoUrl         String?   @db.VarChar(500)
+  bannerUrl       String?   @db.VarChar(500)
+  description     String?   @db.Text
+  descriptionBn   String?   @db.Text
+  tier            String    @default("Designer") @db.VarChar(40)
+  isLensBrand     Boolean   @default(false)
+  featured        Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  seoTitle        String?   @db.VarChar(160)
+  metaDescription String?   @db.VarChar(320)
+  products        Product[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([featured, isActive])
+}
+
+model Category {
+  id              Int        @id @default(autoincrement())
+  name            String     @db.VarChar(120)
+  nameBn          String?    @db.VarChar(120)
+  slug            String     @unique @db.VarChar(140)
+  parentId        Int?
+  parent          Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children        Category[] @relation("CategoryTree")
+  description     String?    @db.Text
+  imageUrl        String?    @db.VarChar(500)
+  sortOrder       Int        @default(0)
+  isActive        Boolean    @default(true)
+  seoTitle        String?    @db.VarChar(160)
+  metaDescription String?    @db.VarChar(320)
+  products        Product[]
+  createdAt       DateTime   @default(now())
+
+  @@index([parentId])
+  @@index([sortOrder])
+}
+
+model Product {
+  id                Int              @id @default(autoincrement())
+  brandId           Int
+  brand             Brand            @relation(fields: [brandId], references: [id])
+  categoryId        Int
+  category          Category         @relation(fields: [categoryId], references: [id])
+  title             String           @db.VarChar(200)
+  titleBn           String?          @db.VarChar(200)
+  slug              String           @unique @db.VarChar(220)
+  modelNumber       String           @db.VarChar(80)
+  sku               String           @unique @db.VarChar(80)
+  barcode           String?          @db.VarChar(80)
+  gender            Gender           @default(UNISEX)
+  description       String           @db.Text
+  descriptionBn     String?          @db.Text
+  price             Decimal          @db.Decimal(12, 2)
+  salePrice         Decimal?         @db.Decimal(12, 2)
+  frameShape        String           @db.VarChar(60)
+  frameMaterial     String           @db.VarChar(80)
+  rimType           String           @default("Full Rim") @db.VarChar(40)
+  frameSize         String           @default("Medium") @db.VarChar(30)
+  lensWidthMm       Int
+  bridgeWidthMm     Int
+  templeLengthMm    Int
+  polarized         Boolean          @default(false)
+  photochromic      Boolean          @default(false)
+  rxCompatible      Boolean          @default(true)
+  countryOfOrigin   String           @default("Italy") @db.VarChar(80)
+  warrantyMonths    Int              @default(12)
+  isTrending        Boolean          @default(false)
+  isBestSeller      Boolean          @default(false)
+  isNewArrival      Boolean          @default(false)
+  isFeatured        Boolean          @default(false)
+  isArchived        Boolean          @default(false)
+  popularityScore   Int              @default(0)
+  seoTitle          String?          @db.VarChar(160)
+  metaDescription   String?          @db.VarChar(320)
+  images            ProductImage[]
+  variants          ProductVariant[]
+  inventory         Inventory[]
+  reviews           Review[]
+  wishlistItems     WishlistItem[]
+  cartItems         CartItem[]
+  orderItems        OrderItem[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([brandId])
+  @@index([categoryId])
+  @@index([gender, isArchived])
+  @@index([frameShape])
+  @@index([isTrending, isBestSeller, isNewArrival])
+}
+
+model ProductImage {
+  id        Int             @id @default(autoincrement())
+  productId Int
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId Int?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  url       String          @db.VarChar(500)
+  altText   String          @db.VarChar(200)
+  viewType  String          @default("front") @db.VarChar(30)
+  sortOrder Int             @default(0)
+
+  @@index([productId])
+}
+
+model ProductVariant {
+  id            Int            @id @default(autoincrement())
+  productId     Int
+  product       Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku           String         @unique @db.VarChar(80)
+  barcode       String?        @db.VarChar(80)
+  frameColor    String         @db.VarChar(60)
+  frameColorHex String         @db.VarChar(16)
+  lensColor     String         @db.VarChar(60)
+  lensColorHex  String         @db.VarChar(16)
+  price         Decimal        @db.Decimal(12, 2)
+  salePrice     Decimal?       @db.Decimal(12, 2)
+  stockQuantity Int            @default(0)
+  imageUrl      String?        @db.VarChar(500)
+  images        ProductImage[]
+  inventory     Inventory[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+
+  @@index([productId])
+}
+
+model ProductAttribute {
+  id     Int              @id @default(autoincrement())
+  name   String           @unique @db.VarChar(80)
+  slug   String           @unique @db.VarChar(80)
+  values AttributeValue[]
+}
+
+model AttributeValue {
+  id          Int              @id @default(autoincrement())
+  attributeId Int
+  attribute   ProductAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  value       String           @db.VarChar(120)
+  hexCode     String?          @db.VarChar(16)
+
+  @@unique([attributeId, value])
+}
+
+model Inventory {
+  id                Int             @id @default(autoincrement())
+  productId         Int
+  product           Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId         Int?
+  variant           ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  quantityAvailable Int             @default(0)
+  quantityReserved  Int             @default(0)
+  lowStockThreshold Int             @default(3)
+  updatedAt         DateTime        @updatedAt
+
+  @@index([productId])
+  @@index([variantId])
+}
+
+model LensBrand {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(100)
+  slug        String   @unique @db.VarChar(100)
+  origin      String   @default("Germany") @db.VarChar(80)
+  description String?  @db.Text
+  priceAddon  Decimal  @default(0) @db.Decimal(12, 2)
+  isActive    Boolean  @default(true)
+}
+
+model LensType {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(100)
+  slug        String   @unique @db.VarChar(100)
+  description String?  @db.Text
+  basePrice   Decimal  @db.Decimal(12, 2)
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+}
+
+model LensOption {
+  id         Int     @id @default(autoincrement())
+  category   String  @db.VarChar(40)
+  name       String  @db.VarChar(120)
+  code       String  @unique @db.VarChar(60)
+  indexValue String? @db.VarChar(10)
+  priceAddon Decimal @db.Decimal(12, 2)
+  isActive   Boolean @default(true)
+}
+
+model Prescription {
+  id          Int                @id @default(autoincrement())
+  customerId  Int?
+  customer    Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  label       String             @default("My Prescription") @db.VarChar(120)
+  method      PrescriptionMethod @default(MANUAL)
+  status      PrescriptionStatus @default(PENDING_VERIFICATION)
+  visionType  String             @db.VarChar(60)
+  lensBrand   String             @db.VarChar(80)
+  lensIndex   String             @db.VarChar(16)
+  odSph       String?            @db.VarChar(16)
+  odCyl       String?            @db.VarChar(16)
+  odAxis      String?            @db.VarChar(16)
+  odAdd       String?            @db.VarChar(16)
+  osSph       String?            @db.VarChar(16)
+  osCyl       String?            @db.VarChar(16)
+  osAxis      String?            @db.VarChar(16)
+  osAdd       String?            @db.VarChar(16)
+  pd          String?            @db.VarChar(16)
+  notes       String?            @db.Text
+  files       PrescriptionFile[]
+  orderItems  OrderItem[]
+  createdAt   DateTime           @default(now())
+
+  @@index([customerId])
+}
+
+model PrescriptionFile {
+  id             Int          @id @default(autoincrement())
+  prescriptionId Int
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  storageKey     String       @db.VarChar(255)
+  originalName   String       @db.VarChar(200)
+  mimeType       String       @db.VarChar(80)
+  sizeBytes      Int
+  createdAt      DateTime     @default(now())
+
+  @@index([prescriptionId])
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    Int?
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+  createdAt DateTime   @default(now())
+}
+
+model CartItem {
+  id             Int             @id @default(autoincrement())
+  cartId         String
+  cart           Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId      Int
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId      Int?
+  variant        ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  quantity       Int             @default(1)
+  lensConfigJson String?         @db.Text
+  lensAddonPrice Decimal         @default(0) @db.Decimal(12, 2)
+  createdAt      DateTime        @default(now())
+
+  @@index([cartId])
+}
+
+model Order {
+  id              Int             @id @default(autoincrement())
+  orderNumber     String          @unique @db.VarChar(40)
+  customerId      Int?
+  customer        Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  guestEmail      String          @db.VarChar(191)
+  customerName    String          @db.VarChar(120)
+  phone           String          @db.VarChar(32)
+  division        String          @db.VarChar(80)
+  district        String          @db.VarChar(80)
+  address         String          @db.Text
+  notes           String?         @db.Text
+  deliveryMethod  String          @db.VarChar(40)
+  paymentMethod   PaymentMethod   @default(COD)
+  status          OrderStatus     @default(PENDING)
+  subtotal        Decimal         @db.Decimal(12, 2)
+  lensTotal       Decimal         @default(0) @db.Decimal(12, 2)
+  discountTotal   Decimal         @default(0) @db.Decimal(12, 2)
+  shippingTotal   Decimal         @db.Decimal(12, 2)
+  grandTotal      Decimal         @db.Decimal(12, 2)
+  couponCode      String?         @db.VarChar(50)
+  items           OrderItem[]
+  payments        Payment[]
+  shipments       Shipment[]
+  returnRequests  ReturnRequest[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([customerId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id             Int             @id @default(autoincrement())
+  orderId        Int
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      Int
+  product        Product         @relation(fields: [productId], references: [id])
+  variantId      Int?
+  variant        ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  prescriptionId Int?
+  prescription   Prescription?   @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
+  titleSnapshot  String          @db.VarChar(200)
+  skuSnapshot    String          @db.VarChar(80)
+  unitPrice      Decimal         @db.Decimal(12, 2)
+  lensAddonPrice Decimal         @default(0) @db.Decimal(12, 2)
+  lensConfigJson String?         @db.Text
+  quantity       Int
+  lineTotal      Decimal         @db.Decimal(12, 2)
+
+  @@index([orderId])
+}
+
+model Payment {
+  id             Int           @id @default(autoincrement())
+  orderId        Int
+  order          Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method         PaymentMethod
+  status         PaymentStatus @default(PENDING)
+  amount         Decimal       @db.Decimal(12, 2)
+  transactionRef String?       @db.VarChar(120)
+  gatewayPayload String?       @db.Text
+  createdAt      DateTime      @default(now())
+
+  @@index([orderId])
+}
+
+model Shipment {
+  id             Int             @id @default(autoincrement())
+  orderId        Int
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  courier        CourierProvider @default(MANUAL)
+  trackingNumber String?         @db.VarChar(100)
+  zone           String          @db.VarChar(60)
+  charge         Decimal         @db.Decimal(12, 2)
+  status         ShipmentStatus  @default(PREPARING)
+  updatedAt      DateTime        @updatedAt
+  createdAt      DateTime        @default(now())
+
+  @@index([orderId])
+  @@index([trackingNumber])
+}
+
+model Coupon {
+  id            Int          @id @default(autoincrement())
+  code          String       @unique @db.VarChar(50)
+  description   String?      @db.VarChar(200)
+  discountType  DiscountType
+  value         Decimal      @db.Decimal(12, 2)
+  minOrderValue Decimal      @default(0) @db.Decimal(12, 2)
+  maxDiscount   Decimal?     @db.Decimal(12, 2)
+  usageLimit    Int?
+  usedCount     Int          @default(0)
+  expiresAt     DateTime?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+}
+
+model Review {
+  id         Int       @id @default(autoincrement())
+  productId  Int
+  product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerId Int?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  authorName String    @db.VarChar(100)
+  rating     Int
+  title      String?   @db.VarChar(140)
+  comment    String    @db.Text
+  isApproved Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+
+  @@index([productId, isApproved])
+}
+
+model WishlistItem {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, productId])
+}
+
+model Banner {
+  id         Int      @id @default(autoincrement())
+  slot       String   @default("hero") @db.VarChar(40)
+  title      String   @db.VarChar(180)
+  titleBn    String?  @db.VarChar(180)
+  subtitle   String?  @db.VarChar(320)
+  subtitleBn String?  @db.VarChar(320)
+  imageUrl   String   @db.VarChar(500)
+  ctaLabel   String   @default("Explore Collection") @db.VarChar(80)
+  ctaUrl     String   @default("/shop") @db.VarChar(255)
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+}
+
+model BlogPost {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(200)
+  titleBn     String?   @db.VarChar(200)
+  slug        String    @unique @db.VarChar(220)
+  excerpt     String    @db.VarChar(400)
+  content     String    @db.Text
+  imageUrl    String?   @db.VarChar(500)
+  category    String    @default("Buying Guide") @db.VarChar(80)
+  isPublished Boolean   @default(true)
+  publishedAt DateTime? @default(now())
+  createdAt   DateTime  @default(now())
+}
+
+model SeoSetting {
+  id              Int      @id @default(autoincrement())
+  routeKey        String   @unique @db.VarChar(120)
+  title           String   @db.VarChar(160)
+  metaDescription String   @db.VarChar(320)
+  canonicalUrl    String?  @db.VarChar(320)
+  ogImage         String?  @db.VarChar(500)
+  updatedAt       DateTime @updatedAt
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String   @db.VarChar(120)
+  entity    String   @db.VarChar(80)
+  entityId  String?  @db.VarChar(80)
+  metaJson  String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model SiteSetting {
+  key       String   @id @db.VarChar(100)
+  valueJson String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model ContactInquiry {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(120)
+  email     String   @db.VarChar(191)
+  phone     String?  @db.VarChar(32)
+  subject   String   @db.VarChar(160)
+  message   String   @db.Text
+  status    String   @default("OPEN") @db.VarChar(30)
+  createdAt DateTime @default(now())
+}
+
+model ReturnRequest {
+  id         Int      @id @default(autoincrement())
+  orderId    Int
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customerId Int?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  reason     String   @db.Text
+  status     String   @default("REQUESTED") @db.VarChar(30)
+  createdAt  DateTime @default(now())
+}
+
+model NewsletterSubscriber {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique @db.VarChar(191)
+  createdAt DateTime @default(now())
+}
